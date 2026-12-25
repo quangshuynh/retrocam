@@ -90,16 +90,18 @@ export default function App() {
     setTrim({ start: 0, end: meta.duration || 0 })
   }, [meta])
 
-  useEffect(
-    () => () => {
-      if (urlRef.current) URL.revokeObjectURL(urlRef.current)
-    },
-    [],
-  )
+  const releaseSourceUrl = useCallback(() => {
+    if (urlRef.current) {
+      URL.revokeObjectURL(urlRef.current)
+      urlRef.current = null
+    }
+  }, [])
+
+  useEffect(() => () => releaseSourceUrl(), [releaseSourceUrl])
 
   const handleFile = useCallback(
     (nextFile) => {
-      if (urlRef.current) URL.revokeObjectURL(urlRef.current)
+      releaseSourceUrl()
       const url = URL.createObjectURL(nextFile)
       urlRef.current = url
       resetSource()
@@ -108,8 +110,16 @@ export default function App() {
       setFile(nextFile)
       setVideoUrl(url)
     },
-    [resetSource],
+    [releaseSourceUrl, resetSource],
   )
+
+  const handleReplace = useCallback(() => {
+    releaseSourceUrl()
+    resetSource()
+    setVideoUrl(null)
+    setFile(null)
+    setSourceMeta(null)
+  }, [releaseSourceUrl, resetSource])
 
   const applyPreset = useCallback((id) => {
     const next = getPreset(id)
@@ -176,12 +186,7 @@ export default function App() {
               output={output}
               meta={meta}
               fileName={file?.name || 'clip'}
-              onReplace={() => {
-                resetSource()
-                setVideoUrl(null)
-                setFile(null)
-                setSourceMeta(null)
-              }}
+              onReplace={handleReplace}
               busy={busy}
             />
             <PresetPicker
